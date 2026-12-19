@@ -1,0 +1,32 @@
+{
+  "schema": {
+    "type": "object",
+    "properties": {
+      "devices": {
+        "title": "Device IP Addresses",
+        "type": "array",
+        "description": "One IP address per device. Leave empty to scan automatically.",
+        "discover": {
+          "action": "discover",
+          "params": {},
+          "valueKey": "ip",
+          "labelKey": "name",
+          "hint": "Tap Scan to find ESPHome devices on the network"
+        },
+        "items": {
+          "title": "IP Address",
+          "type": "string"
+        }
+      },
+      "pollInterval": {
+        "title": "Poll Interval (seconds)",
+        "type": "integer",
+        "default": 10,
+        "minimum": 5,
+        "maximum": 3600,
+        "description": "How often to poll device state.",
+        "advanced": true
+      }
+    }
+  }
+}

@@ -1,0 +1,15 @@
+doimus-esphome
+Copyright 2024-2026 Matteo Crippa
+
+This product includes software originally developed by third parties.
+
+------------------------------------------------------------------------------
+
+homebridge-esphome-hv2
+https://github.com/BrauCadena/homebridge-esphome-hv2
+Licence: GPL-3.0
+Source:  index.js
+
+Modified for Doimus:
+No code from this project is included, so its licence is not shipped. Verified by measurement: none of this plugin's source lines appear verbatim in the upstream (0 of 254 significant lines). The upstream is a Homebridge platform with a different architecture; this plugin is an independent implementation against the ESPHome native API documentation.
+

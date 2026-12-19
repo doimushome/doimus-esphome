@@ -1,0 +1,18 @@
+{
+  "name": "doimus-esphome",
+  "version": "0.0.3",
+  "description": "Doimus plugin for ESPHome devices via REST API",
+  "license": "MIT",
+  "author": "Matteo Crippa",
+  "main": "index.js",
+  "doimus": {
+    "type": "native",
+    "test_action": "testConfig"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/doimushome/doimus-esphome.git"
+  },
+  "bugs": "https://github.com/doimushome/doimus-esphome/issues",
+  "homepage": "https://github.com/doimushome/doimus-esphome#readme"
+}
