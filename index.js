@@ -64,8 +64,7 @@ const BINARY_CAP_RULES = [
   ["battery_low", (d) => d.includes("battery_low") || d.includes("battery-low")],
 ];
 
-function inferBinarySensorCap(entity) {
-  const id = entity.id.toLowerCase();
+function inferBinarySensorCap(id) {
   const match = BINARY_CAP_RULES.find(([, test]) => test(id));
   return match ? match[0] : "contact";
 }
@@ -89,8 +88,8 @@ const ENTITY_RULES = [
     return { type: "sensor", capabilities: cap ? [cap] : [], state: { [cap || fallbackKey]: val } };
   }],
   ["binary_sensor-", (entity, val) => {
-    const cap = inferBinarySensorCap(entity);
     const id = entity.id.toLowerCase();
+    const cap = inferBinarySensorCap(id);
     const onlyOccupancy = cap === "occupancy" && BINARY_CAP_RULES.filter(([, test]) => test(id)).length === 1;
     return { type: onlyOccupancy ? "presence_sensor" : "sensor", capabilities: [cap], state: { [cap]: !!val } };
   }],
@@ -144,27 +143,17 @@ async function pollDevice(ip, api) {
     const name = entityName(raw);
 
     if (!deviceRegistry.has(did)) {
-      const descriptor = (type === "sensor" || type === "presence_sensor") ? (() => {
-        const cap = capabilities[0];
-        if (!cap) return undefined;
-        const row = SENSOR_CAPS.find(([n]) => n === cap);
-        if (!row) return undefined;
-        return {
-          ui: {
-            sections: [
-              { title: "Sensor", rows: [{ type: "value", key: cap, label: row[1], unit: row[2] }] },
-            ],
-          },
-        };
-      })() : undefined;
-
+      const cap = (type === "sensor" || type === "presence_sensor") ? capabilities[0] : null;
+      const row = cap && SENSOR_CAPS.find(([n]) => n === cap);
       api.registerDevice({
         id: did,
         name,
         type,
         capabilities,
         state,
-        metadata: descriptor,
+        metadata: row
+          ? { ui: { sections: [{ title: "Sensor", rows: [{ type: "value", key: cap, label: row[1], unit: row[2] }] }] } }
+          : undefined,
       });
       log("info", `Registered ${type}: ${name} (${ip})`);
       deviceRegistry.set(did, { ip, entityId: raw, type });
@@ -206,9 +195,9 @@ async function testConfig() {
 // container that only sees a docker bridge.
 function detectSubnets() {
   const set = new Set();
-  for (const name of Object.keys(os.networkInterfaces())) {
+  for (const [name, addresses] of Object.entries(os.networkInterfaces())) {
     if (/^(lo|docker\d*|br-|veth|virbr)/.test(name)) continue;
-    for (const address of os.networkInterfaces()[name] || []) {
+    for (const address of addresses || []) {
       if (address.family !== "IPv4" && address.family !== 4) continue;
       if (address.internal) continue;
       if (!isPrivateIPv4(address.address)) continue;
@@ -233,8 +222,8 @@ function isPrivateIPv4(address) {
 // The subnet this process sits on — there is no point sweeping it, the
 // devices we are looking for are somewhere else.
 function ownSubnet() {
-  for (const name of Object.keys(os.networkInterfaces())) {
-    for (const iface of os.networkInterfaces()[name] || []) {
+  for (const addresses of Object.values(os.networkInterfaces())) {
+    for (const iface of addresses || []) {
       if (iface.family === "IPv4" && !iface.internal) {
         return iface.address.replace(/\.\d+$/, "");
       }
@@ -286,7 +275,7 @@ module.exports = {
     savedApi = api;
     log = (level, msg) => api.log(level, `[ESPHome] ${msg}`);
 
-    api.onAction(async (action, params) => {
+    api.onAction(async (action) => {
       if (action === "discover") return { candidates: await discoverEspHomeCandidates() };
       if (action === "testConfig") return testConfig();
       throw new Error(`unknown action: ${action}`);
@@ -342,28 +331,14 @@ module.exports = {
       const { ip, entityId, type } = entry;
 
       try {
-        if (type === "switch" && key === "on") {
+        if (key === "on" && ["switch", "light", "fan"].includes(type)) {
           const action = value ? "turn_on" : "turn_off";
-          await httpRequest(ip, `/api/switch/${entityId}/${action}`, "POST");
+          await httpRequest(ip, `/api/${type}/${entityId}/${action}`, "POST");
           api.updateDeviceState(deviceId, { on: !!value });
-        } else if (type === "light") {
-          if (key === "on") {
-            const action = value ? "turn_on" : "turn_off";
-            await httpRequest(ip, `/api/light/${entityId}/${action}`, "POST");
-            api.updateDeviceState(deviceId, { on: !!value });
-          } else if (key === "brightness") {
-            await httpRequest(ip, `/api/light/${entityId}/turn_on`, "POST", {
-              brightness: Math.round(value),
-            });
-            api.updateDeviceState(deviceId, {
-              brightness: Math.round(value),
-              on: true,
-            });
-          }
-        } else if (type === "fan" && key === "on") {
-          const action = value ? "turn_on" : "turn_off";
-          await httpRequest(ip, `/api/fan/${entityId}/${action}`, "POST");
-          api.updateDeviceState(deviceId, { on: !!value });
+        } else if (type === "light" && key === "brightness") {
+          const brightness = Math.round(value);
+          await httpRequest(ip, `/api/light/${entityId}/turn_on`, "POST", { brightness });
+          api.updateDeviceState(deviceId, { brightness, on: true });
         } else if (type === "blind" && key === "position") {
           try {
             await httpRequest(ip, `/api/cover/${entityId}/set_position`, "POST", {
