@@ -1,6 +1,6 @@
 {
   "name": "doimus-esphome",
-  "version": "0.0.3",
+  "version": "0.0.4",
   "description": "Doimus plugin for ESPHome devices via REST API",
   "license": "MIT",
   "author": "Matteo Crippa",
